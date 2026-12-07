@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pearl Hunter: building a mobile game from a spec · Jessica Vega</title>
+<meta name="description" content="I wrote a 10-level mobile game in Gherkin before writing any code, then built it in Godot in a week. Here's what the spec showed me, the decisions it forced and what it was like building it with Claude Code. Play it in your browser.">
+<link rel="canonical" href="https://jessicamvega6.github.io/website/blog/pearl-hunter/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Pearl Hunter: building a mobile game from a spec">
+<meta property="og:description" content="A squid caught by the evil net while hunting shiny trinkets for its kids fights its way home through 10 levels. I wrote the whole game in Gherkin first. Read how it was built, then play it in your browser.">
+<meta property="og:url" content="https://jessicamvega6.github.io/website/blog/pearl-hunter/">
+<meta property="og:image" content="https://jessicamvega6.github.io/website/blog/pearl-hunter/cover.jpg">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="720">
+<meta property="og:image:alt" content="The Pearl Hunter title screen: a pink squid under the waves, a fishing boat on the surface and a Play button.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="author" content="Jessica Vega">
+<meta property="article:published_time" content="2026-12-07">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="../blog.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="wrap">
+  <nav class="panel" aria-label="Primary">
+    <a class="brand" href="../../" aria-label="Jessica Vega, home">Jessica Vega</a>
+    <ul>
+      <li><a href="../../#work">Work</a></li>
+      <li><a href="../../#ai">AI</a></li>
+      <li><a href="../../#experience">Experience</a></li>
+      <li><a href="../" aria-current="page">Blog</a></li>
+      <li><a href="../../#contact">Contact</a></li>
+    </ul>
+  </nav>
+</header>
+
+<main id="main" class="wrap">
+<article class="post panel">
+  <header>
+    <p class="eyebrow">Game dev · Spec-driven development</p>
+    <h1>Pearl Hunter: building a mobile game from a spec</h1>
+    <p class="dek">I wrote the whole game in Gherkin before writing any code. The spec showed me what my idea had left out, and it decided more of the design than I expected.</p>
+    <div class="meta"><time datetime="2026-12-07">December 7, 2026</time><span>Godot 4.7 · GDScript · Gherkin · GdUnit4</span><span>Built with Claude Code</span></div>
+  </header>
+
+  <section class="game" aria-label="Play Pearl Hunter">
+    <div class="stage" id="stage">
+      <img src="cover.jpg" alt="" width="1280" height="720">
+      <button class="start" id="startGame" type="button">
+        <span><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 2l11 6-11 6z"/></svg>Play Pearl Hunter</span>
+        <small>About a 40 MB download. Sound on.</small>
+      </button>
+    </div>
+    <div class="controls">
+      <span>Keyboard: <kbd>↑</kbd> <kbd>↓</kbd> move · hold <kbd>→</kbd> boost · <kbd>←</kbd> ink or camouflage</span>
+      <a href="../../play/pearl-hunter/">Open full screen ↗</a>
+    </div>
+    <p class="controls" style="margin-top:4px">On a phone, open it full screen and turn the phone sideways.</p>
+  </section>
+
+  <div class="prose">
+
+<p style="font-family:var(--display);font-size:clamp(26px,3vw,34px);line-height:1.2">Ten levels. One life. A family waiting at the bottom of the ocean.</p>
+
+<p>In <strong>Pearl Hunter</strong>, a search for shiny trinkets turns into a desperate journey home when you, as a squid, are caught in an evil net. Breaking free is only the beginning. Between the surface and your family's cave lies an ocean full of predators. Use ink to escape, camouflage to hide, and catch fish to keep going. Those shiny pearls would make the perfect homecoming gift—but how much will you risk to collect them?</p>
+
+<p>I didn't start this project to make a game. I started it to try <strong>spec-driven development</strong> on something with a lot of behavior and no real-world rules to fall back on. A game was perfect for that. Every rule is one I made up, so every rule has to be written down. Some of what follows is about the game, but most of it is about what happened when I wrote the spec first.</p>
+
+<h2>From an idea to a spec</h2>
+
+<p>I described the game in plain language: swipe up and down to move, hold to boost, double tap for a defense. The defenses alternate between ink, which stuns a predator, and camouflage, which makes the squid 90% invisible. A pearl rating for each level, no pause, no saved progress. Then I turned that description into <a href="https://github.com/jessicamvega6/pearl-hunter/tree/main/features">Gherkin</a>, with one <code>.feature</code> file for each area of the game:</p>
+
+<pre><code>Scenario: The first defense in a level is ink
+  Given a level has just started
+  When the player deploys a defense
+  Then the squid squirts ink</code></pre>
+
+<p>Gherkin appealed to me for two reasons. Every <em>Then</em> needs a concrete outcome, so nothing can stay vague. And non-programmers can read it, so the spec doubles as the design document.</p>
+
+<h3>The spec showed what the idea left out</h3>
+
+<p>My description felt complete. Turning it into Given / When / Then turned up <strong>15 open questions</strong>. A few of them:</p>
+
+<ul>
+  <li><strong>"Platformer" plus "swipe up and down" plus "hold to boost"</strong> means the level probably scrolls on its own, like an endless runner. That's a different game from one where the player moves forward.</li>
+  <li><strong>One finger can't hold for a boost and swipe at the same time.</strong> So can you dodge while boosting?</li>
+  <li><strong>"No pause"</strong> sounds simple until a phone call interrupts the game.</li>
+  <li><strong>The next defense in the cycle is ink, but the squid is out of ink.</strong> Now what?</li>
+</ul>
+
+<p>I tagged those scenarios <code>@needs-decision</code> and listed my assumed answer for each one in an <code>OPEN_QUESTIONS.md</code> file. That way the spec still read as a whole, and the gaps stayed visible. Then I went through the list as a table and filled in my answers. Each answer removed one tag, so watching the tags disappear worked as a progress bar for the design.</p>
+
+<h3>Write the numbers as tables</h3>
+
+<p>The pearl rating and the defense cooldown are both math, so I wrote them as Scenario Outlines with example tables. That made the edge cases concrete. With 10 pearls in a level, do 3 pearls earn one star? No, because 3/10 is less than 1/3. Design note: keep every level's pearl count a multiple of 3. In the code, the rating uses integer math (<code>collected * 3 / total</code>), so floating-point rounding can never decide whether 6 of 9 pearls counts as two-thirds.</p>
+
+<p>The cooldown is a good example of the spec catching something I'd left vague. My original idea was a cooldown that doubles "if defenses are used within 10 seconds of each other." That sounds clear until you have to write the <em>Then</em> step, which needs an exact number of seconds. Within 10 seconds of <em>what</em>: when the last defense was used, or when its cooldown ended? I had to pick one. The base cooldown is 3 seconds, and the window starts when you <em>use</em> a defense.</p>
+
+<p>That choice turned out to matter. Because the window starts at the last use, the cooldown caps itself: 3, then 6, then 12 seconds. A 12-second cooldown can't end until more than 10 seconds have passed, so the next one always resets to 3, and I didn't need a separate maximum. If the window had started when the cooldown <em>ended</em>, quick repeat uses could have doubled it forever. The Examples table pins down the doubling and the reset, and a comment in the spec explains why the cap exists, so anyone changing the numbers later can see what they might break.</p>
+
+<h2>Design decisions</h2>
+
+<p>Some of these came straight out of the spec's open questions. Others were plain design choices, and the spec just made me write them down precisely.</p>
+
+<p><strong>"Try Again" sends you back to level 1.</strong> One life for all 10 levels, and no saved progress. That one answer turned a level-by-level game into something closer to a one-run arcade game, where losing on level 9 really hurts.</p>
+
+<p><strong>I borrowed Flappy Bird's model.</strong> What I wanted from it was the combination of simple controls and rage-inducing difficulty. Anyone can learn to play in seconds, but you only get one life, so every run is tense and every mistake is yours. A revive or saved checkpoints would have taken that away.</p>
+
+<p><strong>I aimed the game at a general audience, not at children.</strong> I haven't decided yet whether to add ads for revenue. If I do, a general-audience game faces far fewer restrictions on which ads it can show than a game made for kids. To keep the age rating low anyway, the squid's death is a quick cartoon puff of <em>blue</em> blood that fades within a second. (Squid blood really is blue: it carries oxygen with copper-based hemocyanin instead of iron-based hemoglobin.)</p>
+
+<p><strong>The predators tell the story of depth.</strong> Each level goes deeper. Surface animals give way to deep-water hunters, and each one tests a different skill:</p>
+
+<div class="table"><table>
+  <thead><tr><th>Predator</th><th>Levels</th><th>What it tests</th></tr></thead>
+  <tbody>
+    <tr><td>Sea birds</td><td>1–5</td><td>Dive only into the top third of the sea, so staying deep keeps you safe</td></tr>
+    <tr><td>Dolphins, seals</td><td>2–4</td><td>Fast chasers: time your defenses</td></tr>
+    <tr><td>Sharks</td><td>4–10</td><td>Steady chasers for the rest of the dive</td></tr>
+    <tr><td>Killer whales</td><td>6–10</td><td>Slow but huge, so they test where you put the squid</td></tr>
+    <tr><td>The fishing net</td><td>10</td><td>No defense works. The only answer is to move.</td></tr>
+  </tbody>
+</table></div>
+
+<p>The speed scenarios state the order ("a killer whale is slower than a shark"), not the numbers. The real speeds live in one tuning file, and I can change them during playtesting without breaking the spec.</p>
+
+<p><strong>The story begins and ends with a net.</strong> The intro is the squid escaping a fishing boat's net, and it doubles as the tutorial: wriggle (move), push (boost) and squirt ink (defend), with each step waiting until you've tried the control. On level 10 the boat drops its net again. If it catches you, the net reels you up past every level you swam through and back onto the same boat.</p>
+
+<p><strong>The double tap became a button.</strong> My original controls were all gestures on the same screen: swipe to move, hold to boost, double tap to defend. Writing the scenarios for all three made the overlap obvious. A double tap starts out looking like a hold or a tiny swipe, and a player who is holding a boost has no free finger to double tap with. The answer was an on-screen defense button: one tap is quicker than two, it can't be mistaken for anything else, and one thumb can boost while the other defends. The game asks on first launch which hand you tap with, and puts the button on that side.</p>
+
+<h2>Choosing an engine</h2>
+
+<p>I chose the engine <em>after</em> the spec, so the requirements came straight from it: iOS, Android and web from one codebase, touch gestures plus a keyboard, haptics, banner ads, and a way to run the Gherkin scenarios as automated tests.</p>
+
+<p>At first I leaned toward <strong>Phaser with TypeScript</strong>. Cucumber.js can run <code>.feature</code> files directly, and the web is Phaser's home platform. Then I asked a better question: what would I pick if spec-driven development weren't a factor? The answer was <strong>Godot</strong>, because its visual editor, tile maps, animation tools and particle effects make 10 handcrafted levels much easier. The spec requirement was the only thing tipping the balance.</p>
+
+<p>The deciding answer was this: <strong>the phones are the real product, and the web version is just a demo for this post.</strong> Once that was clear, Phaser's advantages on the web mattered much less, and Godot's native mobile export mattered much more. I picked Godot 4 with GDScript and kept the spec-driven workflow in place.</p>
+
+<h3>Connecting Gherkin to Godot</h3>
+
+<p>Godot can't run <code>.feature</code> files, so I used a naming convention. Every scenario gets a <a href="https://github.com/MikeSchulze/gdUnit4">GdUnit4</a> test with the same name:</p>
+
+<pre><code>features/defenses.feature                       →  tests/features/test_defenses.gd
+Scenario: The first defense in a level is ink   →  func test_the_first_defense_in_a_level_is_ink()</code></pre>
+
+<p>A Scenario Outline becomes one parameterized test, with its Examples table copied in. A ~90-line Python script reads every feature file and lists scenarios that have no test. It also flags tests that don't match any scenario, which catches a scenario that was renamed in the spec but not in the tests. It's less automatic than Cucumber, but the spec still drives the work, and CI runs the check on every pull request.</p>
+
+<p>The other key choice was <strong>keeping the rules separate from the engine</strong>. Pearl ratings, the defense cycle, gesture recognition, predator steering and bird dives are all plain GDScript with no scenes or nodes. The current time is passed in as a number, so a test can jump ahead 10 seconds instantly. The first 24 tests ran in 42 milliseconds.</p>
+
+<h2>Mockups before code</h2>
+
+<p>My working rule became: <strong>the spec decides what the game does, the mockups decide how it looks, and both get settled before that part of the game is built.</strong></p>
+
+<p>Before writing any gameplay code, I had Claude draw mockups of every screen and level at the game's real size (1280×720), using placeholder shapes.</p>
+
+<p>Changing a mockup is much cheaper than changing the code that draws it, and because I built this with Claude, I could measure how much cheaper. Claude Code keeps a record of every session, including how many tokens (the units an AI model reads and writes) each request used. Here's what Claude wrote for a few small visual changes:</p>
+
+<div class="table"><table>
+  <thead><tr><th>Change</th><th>Where</th><th>Tokens written</th></tr></thead>
+  <tbody>
+    <tr><td>Give level 5 a thin strip of sky</td><td>Mockup</td><td>about 1,300</td></tr>
+    <tr><td>Swap my chosen squid and cave into the whole character sheet</td><td>Mockup</td><td>about 5,200</td></tr>
+    <tr><td>Fix a fishing net that looked disconnected</td><td>Game code</td><td>about 19,000</td></tr>
+    <tr><td>Make the blue blood linger like real blood in water</td><td>Game code</td><td>about 42,700</td></tr>
+  </tbody>
+</table></div>
+
+<p>Changing the game cost roughly 4 to 30 times as much as changing a drawing. A mockup change is one edit to one picture. A code change means editing the drawing code, rendering frames to check the result, running the tests and updating the pull request. Settling the look on a mockup first meant fewer trips through the expensive version.</p>
+
+<p>The spec says <em>what</em> happens. It doesn't say what that looks like. It says sea birds only dive into the top third of the sea, but not how much of the screen that is, or whether the squid has room to hide below them. A landscape phone has very little height to spare, so every meter and counter on the screen had to earn its space. Drawing every screen also covered the ones nobody pictures when imagining a game, like "rotate your phone" and "tap to continue," which the spec requires anyway.</p>
+
+<h2>Building it with Claude Code</h2>
+
+<p>I built Pearl Hunter with Claude Code as my pair programmer. Each feature got its own branch, small commits and a pull request: 50 merged pull requests in the first 8 days. The spec was what made that pace manageable. Every pull request had a clear definition of done, which was the scenarios it covered, and the coverage report showed what was left.</p>
+
+<p>I often had more than one Claude Code session open on the same repo, and that created a real risk. If one session ran <code>git checkout other-branch</code> while another had edits in progress, those edits could end up on the wrong branch. I could have written "ask before switching branches" into the instructions, but an instruction can be forgotten. So I added a <strong>hook</strong>: a script that Claude Code runs before every shell command. If the command switches branches and there are uncommitted changes, the hook pauses and asks me first. It's committed to the repo, so every session gets the same guardrail automatically.</p>
+
+<p class="aside">A small gotcha from that hook: on macOS, BSD <code>sed</code> doesn't turn <code>\n</code> in a replacement into a newline, so my first version would have failed silently. <code>awk</code>'s <code>gsub</code> handles it correctly.</p>
+
+<h2>By the numbers</h2>
+
+<ul>
+  <li><strong>About 20 hours</strong> of sessions over <strong>8</strong> calendar days (<strong>5</strong> working days), from an empty folder to a playable 10-level game (November 30 to December 7, 2026)</li>
+  <li><strong>138</strong> Gherkin scenarios across 10 feature files</li>
+  <li><strong>125</strong> covered by automated tests with matching names, and <strong>7</strong> tagged <code>@manual</code> to check by hand on real devices before release</li>
+  <li><strong>6</strong> still waiting for a test, all of them for ads, which aren't built yet</li>
+  <li><strong>50</strong> merged pull requests across <strong>6</strong> phases</li>
+  <li><strong>17</strong> pure rule files that don't touch the engine</li>
+</ul>
+
+<h2>What's next</h2>
+
+<p>Next come the Android and iOS builds, a decision about ads, and playtesting to tune the placeholder numbers in that one tuning file. The web version above is the full game, all 10 levels, with no ads.</p>
+
+<p>The spec is <a href="https://github.com/jessicamvega6/pearl-hunter/tree/main/features">on GitHub</a> if you want to read the game the way I first wrote it, as a list of things that should be true.</p>
+
+  </div>
+
+  <footer class="post-foot">
+    <p>Thanks for reading. If you made it to the cave, I'd love to hear how many pearls you found.</p>
+    <p><a href="https://linkedin.com/in/jessica-vega-6951aa89">Find me on LinkedIn</a> · <a href="../">More posts</a> · <a href="../../">Home</a></p>
+  </footer>
+</article>
+</main>
+
+<script>
+(function(){
+  var btn=document.getElementById('startGame'), stage=document.getElementById('stage');
+  btn.addEventListener('click',function(){
+    var f=document.createElement('iframe');
+    f.src='../../play/pearl-hunter/';
+    f.title='Pearl Hunter game';
+    f.allow='autoplay; fullscreen; gamepad';
+    f.setAttribute('allowfullscreen','');
+    stage.innerHTML='';
+    stage.appendChild(f);
+    f.addEventListener('load',function(){ try{f.contentWindow.focus();}catch(e){} f.focus(); });
+  });
+})();
+</script>
+</body>
+</html>
